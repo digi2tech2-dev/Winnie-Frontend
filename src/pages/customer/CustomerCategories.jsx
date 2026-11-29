@@ -25,7 +25,7 @@ export default function CustomerCategories({ basePath = "/customer" }) {
       setError("");
 
       try {
-        const catalog = await getCustomerCatalog(token);
+        const catalog = await getCustomerCatalog(token, { loadAll: true });
         if (!cancelled) setCategories(filterMainCategories(catalog.categories));
       } catch (requestError) {
         if (!cancelled) {

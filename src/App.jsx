@@ -26,6 +26,7 @@ const ForgotPassword = lazy(() => import("./pages/public/ForgotPassword"));
 const EmailVerified = lazy(() => import("./pages/public/EmailVerified"));
 const ImportantArticlePage = lazy(() => import("./pages/public/ImportantArticlePage"));
 const PaymentReturnPage = lazy(() => import("./pages/PaymentReturnPage"));
+const TamaraReturnPage = lazy(() => import("./pages/TamaraReturnPage"));
 const ApiDocsPage = lazy(() => import("./pages/ApiDocsPage"));
 
 const CustomerDashboard = lazy(() => import("./pages/customer/CustomerDashboard"));
@@ -102,6 +103,8 @@ export default function App() {
             <Route path="payment/success" element={<Animated><PaymentReturnPage variant="success" /></Animated>} />
             <Route path="payment/cancel" element={<Animated><PaymentReturnPage variant="cancel" /></Animated>} />
             <Route path="payment/pending" element={<Animated><PaymentReturnPage variant="pending" /></Animated>} />
+            <Route path="payment/tamara/return" element={<Animated><TamaraReturnPage variant="success" /></Animated>} />
+            <Route path="payment/tamara/cancel" element={<Animated><TamaraReturnPage variant="cancel" /></Animated>} />
             {importantLinks.map((article) => (
               <Route
                 key={article.slug}
