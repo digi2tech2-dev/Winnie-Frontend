@@ -13,9 +13,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import tamaraLogo from "../../photo/tamara.jpg";
 import { useAuth } from "../context/AuthContext";
 import { verifyProductTarget } from "../api/catalog";
-import { createCustomerOrderQuote } from "../api/orders";
+import { createCustomerOrderQuote, createTamaraOrderQuote } from "../api/orders";
 import { isProductUnavailable } from "../utils/productAvailability";
 import {
   getXenaTargetFieldKey,
@@ -28,6 +29,38 @@ import {
 } from "../utils/xena";
 import "./ProductPurchaseModal.css";
 
+const TAMARA_PHONE_COUNTRIES = Object.freeze([
+  { code: "AE", dialCode: "+971", labelAr: "الإمارات", labelEn: "United Arab Emirates" },
+  { code: "SA", dialCode: "+966", labelAr: "السعودية", labelEn: "Saudi Arabia" },
+]);
+
+const TAMARA_CITIES_BY_COUNTRY = Object.freeze({
+  AE: Object.freeze({
+    "Abu Dhabi": ["Abu Dhabi", "Al Ain", "Madinat Zayed", "Ruwais", "Liwa", "Ghayathi"],
+    Dubai: ["Dubai", "Hatta"],
+    Sharjah: ["Sharjah", "Khor Fakkan", "Kalba", "Al Dhaid", "Dibba Al-Hisn"],
+    Ajman: ["Ajman", "Masfout", "Manama"],
+    "Umm Al Quwain": ["Umm Al Quwain", "Falaj Al Mualla"],
+    "Ras Al Khaimah": ["Ras Al Khaimah", "Al Jazirah Al Hamra", "Digdaga", "Khatt"],
+    Fujairah: ["Fujairah", "Dibba Al-Fujairah", "Al Bithnah"],
+  }),
+  SA: Object.freeze({
+    Riyadh: ["Riyadh", "Al Kharj", "Diriyah", "Al Majma'ah"],
+    Makkah: ["Jeddah", "Makkah", "Taif", "Rabigh"],
+    Madinah: ["Madinah", "Yanbu", "Al Ula"],
+    "Eastern Province": ["Dammam", "Khobar", "Dhahran", "Jubail", "Al Ahsa"],
+    Qassim: ["Buraidah", "Unaizah", "Ar Rass"],
+    Asir: ["Abha", "Khamis Mushait", "Bisha"],
+    Tabuk: ["Tabuk", "Duba", "Al Wajh"],
+    Hail: ["Hail", "Baqa'a"],
+    "Northern Borders": ["Arar", "Rafha"],
+    Jazan: ["Jazan", "Sabya", "Abu Arish"],
+    Najran: ["Najran", "Sharurah"],
+    "Al Bahah": ["Al Bahah", "Baljurashi"],
+    "Al Jawf": ["Sakakah", "Qurayyat"],
+  }),
+});
+
 export default function ProductPurchaseModal({
   product,
   onClose,
@@ -37,6 +70,7 @@ export default function ProductPurchaseModal({
   submitError = "",
   submitting = false,
   token = "",
+  quoteRefreshNonce = 0,
 }) {
   const { t, i18n } = useTranslation("products");
   const { user } = useAuth();
@@ -67,9 +101,19 @@ export default function ProductPurchaseModal({
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("WALLET");
+  const [shippingAddress, setShippingAddress] = useState(() => initialTamaraAddress(user));
+  const [editingTamaraDetails, setEditingTamaraDetails] = useState(
+    () => !hasCompleteTamaraAddress(initialTamaraAddress(user)),
+  );
   const confirmButtonRef = useRef(null);
 
   const selectedPackage = packages[selectedPackageIndex] || null;
+  const tamaraEnabled = import.meta.env.VITE_TAMARA_ENABLED === "true";
+  const usingTamara = paymentMethod === "TAMARA";
+  const selectedTamaraCountry = getTamaraCountry(shippingAddress.countryCode);
+  const tamaraCurrency = selectedTamaraCountry.code === "SA" ? "SAR" : "AED";
+  const tamaraRegions = Object.keys(TAMARA_CITIES_BY_COUNTRY[selectedTamaraCountry.code] || {});
   const numericQuantity = quantity === "" ? Number.NaN : Number(quantity);
   const quoteForQuantity = quote && Number(quote.quantity) === numericQuantity ? quote : null;
   const localEstimate = calculateLocalEstimate(product, numericQuantity, user);
@@ -135,6 +179,8 @@ export default function ProductPurchaseModal({
     && !isRequiredFieldFilledForPurchase(field, requiredFieldValues, verifiedXenaUid),
   );
   const missingFallbackAccount = showFallbackAccountInput && fallbackAccountRequired && !accountId.trim();
+  const tamaraAddressComplete = !usingTamara || hasCompleteTamaraAddress(shippingAddress);
+  const showTamaraDetailsForm = usingTamara && (!tamaraAddressComplete || editingTamaraDetails);
   const isQuantityWithinBounds = Number.isInteger(numericQuantity)
     && numericQuantity >= minQuantity
     && numericQuantity <= maxQuantity;
@@ -148,6 +194,7 @@ export default function ProductPurchaseModal({
     || !isQuantityWithinBounds
     || missingRequiredField
     || missingFallbackAccount
+    || !tamaraAddressComplete
     || (xenaProduct && !xenaVerified);
 
   useEffect(() => {
@@ -180,10 +227,12 @@ export default function ProductPurchaseModal({
       setQuoteLoading(true);
       setQuoteError("");
 
-      createCustomerOrderQuote(token, {
+      const requestQuote = usingTamara ? createTamaraOrderQuote : createCustomerOrderQuote;
+      requestQuote(token, {
         productId,
         quantity: numericQuantity,
         values: {},
+        ...(usingTamara ? { countryCode: shippingAddress.countryCode } : {}),
       }, { signal: controller.signal })
         .then((nextQuote) => {
           setQuote(nextQuote);
@@ -202,7 +251,7 @@ export default function ProductPurchaseModal({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [manualConfigurationIncomplete, productId, productUnavailable, quantity, t, token]);
+  }, [manualConfigurationIncomplete, productId, productUnavailable, quantity, quoteRefreshNonce, shippingAddress.countryCode, t, token, usingTamara]);
 
   useEffect(() => {
     setXenaVerification({
@@ -358,7 +407,7 @@ export default function ProductPurchaseModal({
       return;
     }
 
-    if (quoteForQuantity?.hasEnoughBalance === false) {
+    if (!usingTamara && quoteForQuantity?.hasEnoughBalance === false) {
       if (typeof onInsufficientFunds === "function") {
         setLocalError("");
         onInsufficientFunds(quoteForQuantity);
@@ -383,6 +432,8 @@ export default function ProductPurchaseModal({
       selectedPackage,
       totalLabel: displayTotal,
       quote: quoteForQuantity,
+      paymentMethod,
+      shippingAddress: usingTamara ? serializeTamaraAddress(shippingAddress) : null,
     });
   };
 
@@ -513,6 +564,27 @@ export default function ProductPurchaseModal({
           </div>
         )}
 
+        {tamaraEnabled && (
+          <section className="buy-payment-methods" dir={isArabic ? "rtl" : "ltr"} aria-label={isArabic ? "طريقة الدفع" : "Payment method"}>
+            <span>{isArabic ? "طريقة الدفع" : "Payment method"}</span>
+            <div>
+              <button type="button" className={paymentMethod === "WALLET" ? "is-selected" : ""} onClick={() => setPaymentMethod("WALLET")}>
+                {isArabic ? "المحفظة" : "Wallet"}
+              </button>
+              <button
+                type="button"
+                aria-label="Tamara"
+                className={`buy-payment-methods__tamara${paymentMethod === "TAMARA" ? " is-selected" : ""}`}
+                onClick={() => setPaymentMethod("TAMARA")}
+              >
+                <span className="buy-tamara-logo" aria-hidden="true"><img src={tamaraLogo} alt="" /></span>
+                <span className="sr-only">Tamara</span>
+              </button>
+            </div>
+            {usingTamara && <small>{isArabic ? `الدفع والتقسيط يتمان بأمان عبر Tamara. السعر النهائي بعملة الدولة المختارة (${tamaraCurrency}).` : `Secure payment and installments are completed by Tamara. The final price uses the selected market currency (${tamaraCurrency}).`}</small>}
+          </section>
+        )}
+
         <div className="buy-fields">
           {hasOrderFields ? orderFields.map((field) => (
             <PurchaseRow
@@ -549,6 +621,56 @@ export default function ProductPurchaseModal({
               />
             </PurchaseRow>
           ) : null}
+
+          {showTamaraDetailsForm && (
+            <div className="buy-tamara-address" dir={isArabic ? "rtl" : "ltr"}>
+              <strong>{isArabic ? "بيانات الفاتورة لـ Tamara" : "Tamara billing details"}</strong>
+              <div className="buy-tamara-address__grid">
+                <TamaraInput label={isArabic ? "الاسم الأول" : "First name"} value={shippingAddress.firstName} onChange={(value) => setShippingAddress((current) => ({ ...current, firstName: value }))} />
+                <TamaraInput label={isArabic ? "اسم العائلة" : "Last name"} value={shippingAddress.lastName} onChange={(value) => setShippingAddress((current) => ({ ...current, lastName: value }))} />
+                <TamaraPhoneInput
+                  isArabic={isArabic}
+                  phoneCountryCode={shippingAddress.phoneCountryCode}
+                  phoneNationalNumber={shippingAddress.phoneNationalNumber}
+                  onCountryChange={(value) => setShippingAddress((current) => ({
+                    ...current,
+                    countryCode: value,
+                    phoneCountryCode: value,
+                    phoneNationalNumber: "",
+                    region: "",
+                    city: "",
+                  }))}
+                  onPhoneChange={(value) => setShippingAddress((current) => ({ ...current, phoneNationalNumber: value.replace(/\D/g, "") }))}
+                />
+                <TamaraSelectInput
+                  label={isArabic ? "المنطقة / الإمارة" : "Region / Emirate"}
+                  placeholder={isArabic ? "اختر المنطقة" : "Select region"}
+                  options={tamaraRegions}
+                  value={shippingAddress.region}
+                  onChange={(value) => setShippingAddress((current) => ({ ...current, region: value, city: "" }))}
+                />
+                <TamaraSelectInput
+                  disabled={!shippingAddress.region}
+                  label={isArabic ? "المدينة" : "City"}
+                  placeholder={isArabic ? "اختر المدينة" : "Select city"}
+                  options={TAMARA_CITIES_BY_COUNTRY[selectedTamaraCountry.code]?.[shippingAddress.region] || []}
+                  value={shippingAddress.city}
+                  onChange={(value) => setShippingAddress((current) => ({ ...current, city: value }))}
+                />
+                <TamaraInput className="buy-tamara-address__address" label={isArabic ? "العنوان" : "Address"} value={shippingAddress.line1} onChange={(value) => setShippingAddress((current) => ({ ...current, line1: value }))} />
+              </div>
+              <small>{isArabic ? "يُحفظ هذا العنوان لعمليات Tamara القادمة. متاح حاليًا للإمارات والسعودية." : "This address is saved for future Tamara purchases. Currently available in the UAE and Saudi Arabia."}</small>
+            </div>
+          )}
+
+          {usingTamara && tamaraAddressComplete && !editingTamaraDetails && (
+            <div className="buy-tamara-saved" dir={isArabic ? "rtl" : "ltr"}>
+              <span>{isArabic ? "بيانات Tamara محفوظة — سيتم التحويل مباشرة بعد المتابعة." : "Tamara details are saved — you will be redirected after continuing."}</span>
+              <button type="button" onClick={() => setEditingTamaraDetails(true)}>
+                {isArabic ? "تعديل البيانات" : "Edit details"}
+              </button>
+            </div>
+          )}
         </div>
 
         {displayError && (
@@ -568,7 +690,7 @@ export default function ProductPurchaseModal({
             type="submit"
             disabled={confirmDisabled}
           >
-            <span>{submitting ? t("purchase.creatingOrder") : quoteLoading ? t("common:states.loading", { defaultValue: "Loading..." }) : confirmButtonLabel}</span>
+            <span>{submitting ? t("purchase.creatingOrder") : quoteLoading ? t("common:states.loading", { defaultValue: "Loading..." }) : usingTamara ? (isArabic ? "المتابعة إلى Tamara" : "Continue to Tamara") : confirmButtonLabel}</span>
             {submitting ? <Loader2 className="is-spinning" /> : <Zap />}
           </button>
         </div>
@@ -591,6 +713,106 @@ function PurchaseRow({ children, label }) {
       <div className="buy-row__content">{children}</div>
     </div>
   );
+}
+
+function TamaraInput({ className = "", label, value, onChange }) {
+  return (
+    <label className={className}>
+      <span>{label}</span>
+      <input className="buy-dynamic-input" value={value} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+function TamaraSelectInput({ disabled = false, label, onChange, options, placeholder, value }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <select className="buy-dynamic-input" disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{placeholder}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function TamaraPhoneInput({ isArabic, onCountryChange, onPhoneChange, phoneCountryCode, phoneNationalNumber }) {
+  return (
+    <label className="buy-tamara-address__phone">
+      <span>{isArabic ? "رقم الهاتف" : "Phone number"}</span>
+      <div className="buy-tamara-phone" dir="ltr">
+        <select className="buy-dynamic-input" value={phoneCountryCode} onChange={(event) => onCountryChange(event.target.value)}>
+          {TAMARA_PHONE_COUNTRIES.map((country) => (
+            <option key={country.code} value={country.code}>{country.dialCode} · {isArabic ? country.labelAr : country.labelEn}</option>
+          ))}
+        </select>
+        <input
+          className="buy-dynamic-input"
+          inputMode="tel"
+          maxLength={9}
+          onChange={(event) => onPhoneChange(event.target.value)}
+          placeholder="50 123 4567"
+          value={phoneNationalNumber}
+        />
+      </div>
+    </label>
+  );
+}
+
+function getTamaraCountry(countryCode) {
+  return TAMARA_PHONE_COUNTRIES.find((country) => country.code === String(countryCode || "").toUpperCase())
+    || TAMARA_PHONE_COUNTRIES[0];
+}
+
+function initialTamaraAddress(user = {}) {
+  const saved = user?.tamaraProfile && typeof user.tamaraProfile === "object" ? user.tamaraProfile : {};
+  const names = String(user?.name || "").trim().split(/\s+/).filter(Boolean);
+  const country = getTamaraCountry(saved.countryCode);
+  const phone = splitTamaraPhone(saved.phone || user?.phone, country.code);
+  return {
+    firstName: saved.firstName || names[0] || "",
+    lastName: saved.lastName || names.slice(1).join(" ") || "",
+    line1: saved.line1 || "",
+    line2: saved.line2 || "",
+    city: saved.city || "",
+    region: saved.region || "",
+    postalCode: saved.postalCode || "",
+    countryCode: country.code,
+    phoneCountryCode: country.code,
+    phoneNationalNumber: phone.nationalNumber,
+  };
+}
+
+function hasCompleteTamaraAddress(address = {}) {
+  const country = getTamaraCountry(address.countryCode);
+  return ["firstName", "lastName", "line1", "city", "region"].every((key) => String(address[key] || "").trim())
+    && address.phoneCountryCode === country.code
+    && /^5\d{8}$/.test(String(address.phoneNationalNumber || ""));
+}
+
+function splitTamaraPhone(value, countryCode) {
+  const country = getTamaraCountry(countryCode);
+  const digits = String(value || "").replace(/\D/g, "");
+  const dialCode = country.dialCode.replace(/\D/g, "");
+  const nationalNumber = digits.startsWith(dialCode)
+    ? digits.slice(dialCode.length)
+    : digits.replace(/^0+/, "");
+  return { nationalNumber: nationalNumber.slice(0, 9) };
+}
+
+function serializeTamaraAddress(address = {}) {
+  const country = getTamaraCountry(address.countryCode);
+  return {
+    firstName: String(address.firstName || "").trim(),
+    lastName: String(address.lastName || "").trim(),
+    line1: String(address.line1 || "").trim(),
+    line2: String(address.line2 || "").trim() || undefined,
+    city: String(address.city || "").trim(),
+    region: String(address.region || "").trim(),
+    postalCode: String(address.postalCode || "").trim() || undefined,
+    countryCode: country.code,
+    phone: `${country.dialCode}${String(address.phoneNationalNumber || "").replace(/\D/g, "")}`,
+  };
 }
 
 function DynamicOrderInput({ field, value, onChange }) {

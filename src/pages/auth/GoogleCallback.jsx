@@ -5,6 +5,7 @@ import { useToast } from "../../components/ToastProvider";
 import { useAuth } from "../../context/AuthContext";
 import { getDefaultRouteForRole } from "../../utils/authRoles";
 import { shouldCompleteGoogleProfile } from "../../utils/googleOnboarding";
+import Login from "../public/Login";
 
 function getQueryParam(params, key) {
   return String(params.get(key) || "").trim();
@@ -12,16 +13,14 @@ function getQueryParam(params, key) {
 
 export default function GoogleCallback() {
   const [message, setMessage] = useState("Completing Google login...");
-  const handledRef = useRef(false);
+  const [challenge, setChallenge] = useState(null);
+  const exchangeRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { refreshCurrentUser } = useAuth();
 
   useEffect(() => {
-    if (handledRef.current) return;
-    handledRef.current = true;
-
     let cancelled = false;
     const params = new URLSearchParams(location.search);
     const error = getQueryParam(params, "error");
@@ -52,13 +51,26 @@ export default function GoogleCallback() {
 
     const completeLogin = async () => {
       try {
-        const exchange = await exchangeGoogleCode(code);
+        if (exchangeRef.current?.code !== code) {
+          exchangeRef.current = { code, result: exchangeGoogleCode(code) };
+        }
+        const exchange = await exchangeRef.current.result;
+        if (cancelled) return;
+
+        window.history.replaceState(window.history.state, document.title, location.pathname);
+        if (exchange.requires2FA && (exchange.tempToken || exchange.requestId)) {
+          setChallenge({
+            tempToken: exchange.tempToken,
+            requestId: exchange.requestId,
+            maskedEmail: exchange.maskedEmail,
+          });
+          return;
+        }
         if (!exchange.token) {
           fail(exchange.message || "Google login did not return a valid session.");
           return;
         }
 
-        window.history.replaceState(null, document.title, location.pathname);
         const result = await refreshCurrentUser(exchange.token);
         if (cancelled) return;
 
@@ -85,6 +97,22 @@ export default function GoogleCallback() {
       cancelled = true;
     };
   }, [location.pathname, location.search, navigate, refreshCurrentUser, showToast]);
+
+  if (challenge) {
+    return (
+      <Login
+        initialChallenge={challenge}
+        onCancelChallenge={() => navigate("/login", { replace: true })}
+        onVerified={(result) => {
+          const params = new URLSearchParams(location.search);
+          const destination = shouldCompleteGoogleProfile(result.user, params)
+            ? "/auth/google/complete"
+            : getDefaultRouteForRole(result.user.role);
+          navigate(destination, { replace: true });
+        }}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto grid min-h-[calc(100vh-92px)] max-w-[720px] place-items-center px-4 py-8 text-center">

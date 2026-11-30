@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getGoogleLoginUrl, login as loginRequest, logoutLocalOnly, register as registerRequest } from "../api/auth";
+import { getGoogleLoginUrl, login as loginRequest, logoutLocalOnly, register as registerRequest, verifyTwoFactor as verifyTwoFactorRequest } from "../api/auth";
 import { normalizeApiError } from "../api/errors";
 import { getCurrentUser } from "../api/me";
 import { getDefaultRouteForRole, isActiveUser, normalizeUser } from "../utils/authRoles";
@@ -278,7 +278,7 @@ export function AuthProvider({ children }) {
       const result = await loginRequest({ email, password });
 
       if (result.requires2FA) {
-        const message = "Two-factor verification is required. This frontend does not include the 2FA verification screen yet.";
+        const message = "Two-factor verification is required.";
         setAuthError(message);
         return {
           ok: false,
@@ -318,6 +318,26 @@ export function AuthProvider({ children }) {
       };
     } catch (error) {
       const failure = mapAuthFailure(error, "Login failed. Please try again.");
+      setAuthError(failure.message);
+      return failure;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [persistAuth]);
+
+  const verifyTwoFactor = useCallback(async ({ otp, tempToken, requestId }) => {
+    setIsLoading(true);
+    setAuthError("");
+    try {
+      const result = await verifyTwoFactorRequest({ otp, tempToken, requestId });
+      const nextUser = normalizeUser(result.user);
+      if (!result.token || !nextUser || !isActiveUser(nextUser)) {
+        throw new Error("Two-factor verification did not return an active session.");
+      }
+      persistAuth(result.token, nextUser);
+      return { ok: true, user: nextUser, redirectTo: getDefaultRouteForRole(nextUser.role) };
+    } catch (error) {
+      const failure = mapAuthFailure(error, "Two-factor verification failed.");
       setAuthError(failure.message);
       return failure;
     } finally {
@@ -388,6 +408,7 @@ export function AuthProvider({ children }) {
       isLoading,
       loading: isLoading,
       login,
+      verifyTwoFactor,
       loginWithGoogle,
       logout,
       refreshCurrentUser,
@@ -395,7 +416,7 @@ export function AuthProvider({ children }) {
       token,
       user,
     }),
-    [authError, authVerificationStatus, clearAuth, isLoading, login, loginWithGoogle, logout, refreshCurrentUser, register, token, user],
+    [authError, authVerificationStatus, clearAuth, isLoading, login, loginWithGoogle, logout, refreshCurrentUser, register, token, user, verifyTwoFactor],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

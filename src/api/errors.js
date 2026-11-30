@@ -111,10 +111,6 @@ export function getFriendlyAuthMessage({ status, code, message, errors } = {}) {
     return "Your account is inactive. Please contact support.";
   }
 
-  if (textIncludes(safeMessage, ["two-factor", "2fa"])) {
-    return "Two-factor verification is required. This frontend does not include the 2FA verification screen yet.";
-  }
-
   if (normalizedCode === "AUTHENTICATION_ERROR" && textIncludes(safeMessage, ["invalid email or password"])) {
     return "Invalid email or password.";
   }

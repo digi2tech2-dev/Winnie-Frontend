@@ -79,7 +79,7 @@ export default function AdminLayout() {
 
     const loadSearchProducts = async () => {
       try {
-        const result = await getCustomerCatalog(token, { page: 1, limit: 100 });
+        const result = await getCustomerCatalog(token, { loadAll: true });
         if (!cancelled) setSearchProducts(result.products);
       } catch {
         if (!cancelled) setSearchProducts([]);

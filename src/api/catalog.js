@@ -179,12 +179,14 @@ export async function getCategories() {
 }
 
 export async function getCustomerProducts(token, query = {}) {
+  const { signal, ...requestQuery } = query;
   const response = await apiRequest("/me/products", {
     token,
+    signal,
     query: {
       includeUnavailable: true,
       limit: 100,
-      ...query,
+      ...requestQuery,
     },
   });
 
@@ -200,6 +202,33 @@ export async function getCustomerProducts(token, query = {}) {
       total: products.length,
     }),
     message: response.message,
+  };
+}
+
+async function getAllCustomerProducts(token, query = {}) {
+  const firstPage = await getCustomerProducts(token, {
+    ...query,
+    page: 1,
+    limit: 100,
+  });
+  const totalPages = Math.max(1, Number(firstPage.pagination?.pages) || 1);
+
+  if (totalPages === 1) return firstPage;
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) => getCustomerProducts(token, {
+      ...query,
+      page: index + 2,
+      limit: 100,
+    })),
+  );
+
+  return {
+    ...firstPage,
+    products: [
+      ...firstPage.products,
+      ...remainingPages.flatMap((page) => page.products),
+    ],
   };
 }
 
@@ -249,9 +278,10 @@ export async function verifyProductTarget(token, productId, targetUid) {
 }
 
 export async function getCustomerCatalog(token, query = {}) {
+  const { loadAll = false, ...productQuery } = query;
   const [categories, productResult] = await Promise.all([
     getCategories(),
-    getCustomerProducts(token, query),
+    loadAll ? getAllCustomerProducts(token, productQuery) : getCustomerProducts(token, productQuery),
   ]);
   const lookup = buildCategoryLookup(categories);
   const products = productResult.products.map((product, index) => normalizeProduct(product, index, lookup));
@@ -264,14 +294,16 @@ export async function getCustomerCatalog(token, query = {}) {
 }
 
 export async function getPublicCatalog(query = {}) {
+  const { signal, ...requestQuery } = query;
   const response = await apiRequest("/public/catalog", {
     // Public catalog data changes infrequently; retaining it briefly avoids a
     // full round-trip every time a visitor returns to the homepage.
     cacheTtl: 60_000,
+    signal,
     query: {
       includeUnavailable: true,
       limit: 100,
-      ...query,
+      ...requestQuery,
     },
   });
   const categories = asArray(response.data?.categories || response.categories).map(normalizeCategory);

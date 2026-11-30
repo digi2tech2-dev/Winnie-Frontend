@@ -11,7 +11,7 @@ import { canUseRedirectPath, getDefaultRouteForRole } from "../../utils/authRole
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function Login() {
+export default function Login({ initialChallenge = null, onVerified, onCancelChallenge } = {}) {
   const [form, setForm] = useState({ email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState({});
   const [acceptedPolicies, setAcceptedPolicies] = useState(true);
@@ -19,14 +19,16 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const { isLoading, login, loginWithGoogle, user } = useAuth();
+  const [challenge, setChallenge] = useState(initialChallenge);
+  const [otp, setOtp] = useState("");
+  const { isLoading, login, verifyTwoFactor, loginWithGoogle, user } = useAuth();
   const { showToast } = useToast();
   const { i18n, t } = useTranslation("auth");
   const isArabic = i18n.language?.startsWith("ar");
   const navigate = useNavigate();
   const location = useLocation();
 
-  if (!isLoading && user) {
+  if (!challenge && !isLoading && user) {
     return <Navigate to={getDefaultRouteForRole(user.role)} replace />;
   }
 
@@ -87,6 +89,12 @@ export default function Login() {
     setLoading(false);
 
     if (!result.ok) {
+      if (result.requires2FA) {
+        setChallenge(result.challenge);
+        setForm((current) => ({ ...current, password: "" }));
+        setError("");
+        return;
+      }
       const message = result.message || t("login.defaultFailure");
       setError(message);
       setFieldErrors({
@@ -114,6 +122,26 @@ export default function Login() {
     navigate(nextPath, { replace: true });
   };
 
+  const submitOtp = async () => {
+    if (!challenge || !/^\d{6}$/.test(otp)) {
+      setError(isArabic ? "أدخل رمز التحقق المكوّن من 6 أرقام." : "Enter the 6-digit verification code.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    const result = await verifyTwoFactor({ otp, ...challenge });
+    setLoading(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    if (onVerified) {
+      onVerified(result);
+      return;
+    }
+    navigate(result.redirectTo || getDefaultRouteForRole(result.user.role), { replace: true });
+  };
+
   const continueWithGoogle = () => {
     if (!ensurePolicyAgreement()) return;
 
@@ -139,7 +167,28 @@ export default function Login() {
             <p className="mt-2 text-sm font-bold text-slate-500 dark:text-slate-300">{t("login.subtitle")}</p>
           </div>
 
-          <form className="mt-8 space-y-5" onSubmit={(event) => event.preventDefault()}>
+          <form className="mt-8 space-y-5" onSubmit={(event) => {
+            event.preventDefault();
+            if (!loading && !isLoading) void (challenge ? submitOtp() : submit());
+          }}>
+            {challenge ? (
+              <>
+                <div className="rounded-2xl border border-royal/20 bg-royal/5 p-4 text-center text-sm font-bold text-slate-700 dark:text-slate-100">
+                  {isArabic ? `أدخل الرمز المرسل إلى ${challenge.maskedEmail || "بريدك الإلكتروني"}` : `Enter the code sent to ${challenge.maskedEmail || "your email"}`}
+                </div>
+                <Field icon={Lock} type="text" placeholder={isArabic ? "رمز التحقق (6 أرقام)" : "Verification code (6 digits)"} value={otp} onChange={(value) => setOtp(value.replace(/\D/g, "").slice(0, 6))} />
+                {error && <p role="alert" className="text-sm font-bold text-rose-500">{error}</p>}
+                <button type="submit" disabled={loading || isLoading} className="interactive-ring h-[52px] min-h-[52px] w-full rounded-2xl bg-[linear-gradient(135deg,#2563EB,#7C3AED_45%,#EC4899)] text-sm font-black text-white disabled:cursor-wait disabled:opacity-70">
+                  {loading || isLoading ? t("login.checking") : (isArabic ? "تأكيد الرمز" : "Verify code")}
+                </button>
+                <button type="button" disabled={loading || isLoading} onClick={() => {
+                  if (onCancelChallenge) return onCancelChallenge();
+                  setChallenge(null);
+                  setOtp("");
+                  setError("");
+                }} className="w-full text-sm font-black text-royal dark:text-pulse">{isArabic ? "العودة لتسجيل الدخول" : "Back to login"}</button>
+              </>
+            ) : <>
             <Field icon={Mail} type="email" placeholder={t("common.email")} value={form.email} error={fieldErrors.email} onChange={(email) => updateField("email", email)} />
             <Field icon={Lock} type="password" placeholder={t("common.password")} value={form.password} error={fieldErrors.password} onChange={(password) => updateField("password", password)} hasEye />
 
@@ -157,8 +206,7 @@ export default function Login() {
             </div>
 
             <button
-              type="button"
-              onClick={submit}
+              type="submit"
               disabled={loading || isLoading}
               className="interactive-ring h-[52px] min-h-[52px] w-full rounded-2xl bg-[linear-gradient(135deg,#2563EB,#7C3AED_45%,#EC4899)] text-sm font-black text-white shadow-[0_18px_42px_rgba(124,58,237,0.32)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_52px_rgba(236,72,153,0.28)] disabled:cursor-wait disabled:opacity-70"
             >
@@ -178,6 +226,7 @@ export default function Login() {
                 <span>{t("common.continueWithGoogle")}</span>
               </span>
             </button>
+            </>}
           </form>
 
           <p className="mt-7 text-center text-sm font-bold text-slate-500 dark:text-slate-300">

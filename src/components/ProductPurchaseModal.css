@@ -418,6 +418,116 @@
   unicode-bidi: isolate;
 }
 
+.buy-payment-methods,
+.buy-tamara-address {
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid rgba(124, 58, 237, 0.38);
+  border-radius: 18px;
+  background: rgba(5, 6, 24, 0.64);
+}
+
+.buy-payment-methods > span,
+.buy-tamara-address > strong {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.buy-payment-methods > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.buy-payment-methods button {
+  min-height: 40px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 12px;
+  font-weight: 900;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.buy-payment-methods button.is-selected {
+  color: #fff;
+  border-color: rgba(34, 211, 238, 0.72);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.52), rgba(6, 182, 212, 0.35));
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.16);
+}
+
+.buy-payment-methods small,
+.buy-tamara-address small {
+  display: block;
+  margin-top: 9px;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.buy-tamara-address__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.buy-tamara-address__grid label { min-width: 0; }
+.buy-tamara-address__grid label span {
+  display: block;
+  margin: 0 0 5px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.buy-tamara-phone {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1fr);
+  gap: 7px;
+}
+
+.buy-tamara-phone .buy-dynamic-input {
+  min-width: 0;
+  text-align: left;
+}
+
+.buy-tamara-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.5;
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  border-radius: 14px;
+  background: rgba(6, 182, 212, 0.08);
+}
+
+.buy-tamara-saved button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 10px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  border: 1px solid rgba(34, 211, 238, 0.58);
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.12);
+}
+
+@media (max-width: 420px) {
+  .buy-tamara-address__grid { grid-template-columns: 1fr; }
+}
+
 .buy-quantity {
   display: inline-flex;
   width: min(190px, 100%);
@@ -1550,6 +1660,153 @@ html:not(.dark) .buy-modal__error--quantity-warning {
 
   .buy-quantity__input--very-long {
     font-size: 16px !important;
+  }
+}
+
+/* Tamara checkout details need to remain readable in either theme and on
+   narrow mobile viewports. These rules intentionally sit after the compact
+   dialog overrides above. */
+.buy-payment-methods,
+.buy-tamara-address {
+  padding: 16px !important;
+  border-color: rgba(124, 58, 237, 0.42);
+  background: linear-gradient(145deg, rgba(20, 12, 48, 0.84), rgba(5, 24, 42, 0.78));
+}
+
+.buy-payment-methods > div {
+  align-items: stretch;
+  gap: 10px;
+}
+
+.buy-payment-methods button {
+  min-height: 48px !important;
+}
+
+.buy-payment-methods__tamara {
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  padding: 6px 10px;
+}
+
+/* The supplied source includes large white margins. Crop to the original
+   pill inside the image so the payment selector has no white rectangle. */
+.buy-tamara-logo {
+  position: relative;
+  display: block;
+  width: min(148px, 100%);
+  aspect-ratio: 295 / 95;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.buy-tamara-logo img {
+  position: absolute;
+  top: -116.2%;
+  left: -18.3%;
+  width: 137%;
+  max-width: none;
+  height: auto;
+}
+
+.buy-payment-methods__tamara.is-selected {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.buy-tamara-address > strong {
+  font-size: 14px;
+}
+
+.buy-tamara-address__grid {
+  gap: 12px;
+  margin-top: 13px;
+}
+
+.buy-tamara-address__grid label span {
+  margin-bottom: 7px;
+  font-size: 11px;
+}
+
+.buy-tamara-address__phone,
+.buy-tamara-address__address {
+  grid-column: 1 / -1;
+}
+
+.buy-tamara-phone {
+  grid-template-columns: minmax(128px, max-content) minmax(0, 1fr);
+  gap: 9px;
+}
+
+.buy-tamara-address .buy-dynamic-input {
+  min-height: 48px !important;
+  font-size: 14px !important;
+  background-color: rgba(255, 255, 255, 0.055);
+}
+
+.buy-tamara-address select.buy-dynamic-input {
+  text-overflow: ellipsis;
+}
+
+.buy-tamara-address small {
+  margin-top: 12px;
+  font-size: 11px;
+}
+
+html:not(.dark) .buy-payment-methods,
+html:not(.dark) .buy-tamara-address {
+  border-color: rgba(124, 58, 237, 0.24);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(243, 247, 255, 0.94));
+  box-shadow: 0 12px 28px rgba(76, 29, 149, 0.08);
+}
+
+html:not(.dark) .buy-payment-methods > span,
+html:not(.dark) .buy-tamara-address > strong {
+  color: #172033;
+}
+
+html:not(.dark) .buy-payment-methods small,
+html:not(.dark) .buy-tamara-address small,
+html:not(.dark) .buy-tamara-address__grid label span {
+  color: #526078;
+}
+
+html:not(.dark) .buy-tamara-address .buy-dynamic-input {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(124, 58, 237, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html:not(.dark) .buy-payment-methods button:not(.is-selected) {
+  color: #334155;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(124, 58, 237, 0.22);
+}
+
+html:not(.dark) .buy-payment-methods__tamara.is-selected {
+  background: rgba(238, 232, 255, 0.88);
+}
+
+@media (max-width: 640px) {
+  .buy-tamara-address {
+    padding: 14px !important;
+  }
+
+  .buy-tamara-address__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .buy-tamara-address__phone,
+  .buy-tamara-address__address {
+    grid-column: auto;
+  }
+
+  .buy-tamara-phone {
+    grid-template-columns: minmax(122px, max-content) minmax(0, 1fr);
+  }
+
+  .buy-tamara-logo {
+    width: min(136px, 100%);
   }
 }
 
