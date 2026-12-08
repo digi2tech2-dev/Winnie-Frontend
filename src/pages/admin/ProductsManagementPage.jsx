@@ -10,6 +10,7 @@ import {
 import {
   buildAdminCategoryLookup,
   createAdminProduct,
+  saveFazerCardsCatalogProduct,
   deleteAdminProduct,
   getAdminProduct,
   getAdminProductProviderOptions,
@@ -21,7 +22,7 @@ import {
   unlinkAdminProductProvider,
   updateAdminProduct,
 } from "../../api/adminProducts";
-import { getFazerCardsImportPreview, getFazerCardsProviderProducts, launchFazerCardsProduct } from "../../api/adminProviders";
+import { retrievedFazerCardsCatalogs, getFazerCardsImportPreview, getFazerCardsProviderProducts, launchFazerCardsProduct } from "../../api/adminProviders";
 import CategoriesCatalog from "../../components/admin/products/CategoriesCatalog";
 import ConfirmDialog from "../../components/admin/products/ConfirmDialog";
 import ProductCard, { ProductMobileCard } from "../../components/admin/products/ProductCard";
@@ -36,7 +37,6 @@ import {
   isFazerCardsProvider,
   mergeFazerCardsOrderFields,
   normalizeFazerCardsOrderFields,
-  readRetrievedFazerCardsCatalogs,
 } from "../../utils/fazerCardsCatalogs";
 import { getFazerCardsProductSavePlan } from "../../utils/fazerCardsAdminWorkflow";
 
@@ -271,15 +271,29 @@ export default function ProductsManagementPage() {
     const {
       editing,
       existingFazerCards,
+      useRetrievedOffer,
       requiresLaunchOps,
       executionChanged,
       ordinaryValues: ordinaryFazerCardsValues,
     } = getFazerCardsProductSavePlan({ existingProduct, values });
     const wantsAutomaticExecution = values.linkType === "automatic" && values.providerExecutionEnabled === true;
 
-    // FazerCards offers are imported and linked by the dedicated launch flow.
-    // Do not create a partially configured product or invoke the incompatible
-    // generic provider-link endpoint for a new/remapped FazerCards offer.
+    if (useRetrievedOffer) {
+      setSaving("product");
+      try {
+        if (values.retrievedCatalog?.localOnly) await retrievedFazerCardsCatalogs(token, "PUT", values.retrievedCatalog);
+        await saveFazerCardsCatalogProduct(token, values, existingProduct?.id);
+        closeProductForm();
+        await loadCatalog({ silent: true });
+        showToast({ type: "success", title: "تم حفظ المنتج وربطه بعرض FazerCards" });
+      } catch (error) {
+        showToast({ type: "error", title: "تعذر حفظ منتج FazerCards", message: getFazerCardsAdminErrorMessage(error) });
+      } finally {
+        setSaving("");
+      }
+      return;
+    }
+
     if (requiresLaunchOps) {
       showToast({
         type: "warning",
@@ -483,6 +497,7 @@ export default function ProductsManagementPage() {
         ? await getFazerCardsProviderProducts(token, {
             category: catalog.category,
             familyKey: catalog.familyKey,
+            familyKeyExplicit: true,
             limit: 100,
             page: 1,
             search,
@@ -533,7 +548,7 @@ export default function ProductsManagementPage() {
       const fazerCards = isFazerCardsProvider(provider);
       const requestedCatalog = searchParams.get("catalog") || "";
       const requestedCategory = searchParams.get("category") || requestedCatalog;
-      const catalogCandidates = fazerCards ? readRetrievedFazerCardsCatalogs() : [];
+      const catalogCandidates = fazerCards ? await retrievedFazerCardsCatalogs(token) : [];
 
       if (fazerCards && requestedCatalog && requestedCategory) {
         catalogCandidates.unshift(getFazerCardsCatalogFromProduct({
@@ -585,7 +600,14 @@ export default function ProductsManagementPage() {
   const changeProviderLinkProvider = async (providerId) => {
     const provider = providerLink.providers.find((item) => item.id === providerId);
     const fazerCards = isFazerCardsProvider(provider);
-    const catalogs = fazerCards ? readRetrievedFazerCardsCatalogs() : [];
+    let catalogs = [];
+    if (fazerCards) {
+      try { catalogs = await retrievedFazerCardsCatalogs(token); }
+      catch (error) {
+        setProviderLink((current) => ({ ...current, error: error.userMessage || "تعذر تحميل الكتالوجات المستردة." }));
+        return;
+      }
+    }
     setProviderLink((current) => ({
       ...current,
       catalogKey: "",

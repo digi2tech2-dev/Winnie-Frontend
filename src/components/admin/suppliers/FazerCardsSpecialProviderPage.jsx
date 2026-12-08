@@ -29,6 +29,7 @@ import {
   getFazerCardsCatalogSyncJobs,
   getFazerCardsCatalogSyncStatus,
   getFazerCardsProviderProducts,
+  retrievedFazerCardsCatalogs,
   launchFazerCardsProduct,
   refreshFazerCardsSteamGiftIndex,
   searchFazerCardsSteamGiftIndex,
@@ -37,9 +38,7 @@ import {
 } from "../../../api/adminProviders";
 import {
   groupFazerCardsCatalogs,
-  readRetrievedFazerCardsCatalogs,
-  removeRetrievedFazerCardsCatalog,
-  saveRetrievedFazerCardsCatalog,
+
 } from "../../../utils/fazerCardsCatalogs";
 import FazerCardsImportModal from "./FazerCardsImportModal";
 import "../../../styles/fazercards-special-provider.css";
@@ -98,13 +97,13 @@ export default function FazerCardsSpecialProviderPage({
     message: "",
     searched: false,
   });
-  const [retrievedCatalogs, setRetrievedCatalogs] = useState(() => readRetrievedFazerCardsCatalogs());
+  const [retrievedCatalogs, setRetrievedCatalogs] = useState([]);
   const [retrievingKey, setRetrievingKey] = useState("");
   const [activeCatalog, setActiveCatalog] = useState(null);
   const requestRef = useRef(0);
   const syncLockRef = useRef(false);
 
-  const retrievedKeys = useMemo(() => new Set(retrievedCatalogs.map((catalog) => catalog.key)), [retrievedCatalogs]);
+  const retrievedKeys = useMemo(() => new Set(retrievedCatalogs.filter((item) => !item.localOnly).map((catalog) => catalog.key)), [retrievedCatalogs]);
   const connected = health?.api?.connectionOk === true || (!health && supplier?.active === true);
   const steamGiftsSelected = retryFamily === "STEAM_GIFTS";
 
@@ -120,6 +119,14 @@ export default function FazerCardsSpecialProviderPage({
       })
       .catch(() => {});
 
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    if (token) retrievedFazerCardsCatalogs(token)
+      .then((catalogs) => { if (active) setRetrievedCatalogs(catalogs); })
+      .catch((error) => { if (active) setSearchState((state) => ({ ...state, error: error.userMessage || "تعذر تحميل الكتالوجات المستردة." })); });
     return () => { active = false; };
   }, [token]);
 
@@ -444,16 +451,7 @@ export default function FazerCardsSpecialProviderPage({
     if (!token || retrievingKey) return;
     setRetrievingKey(catalog.key);
     try {
-      const result = await getFazerCardsProviderProducts(token, {
-        category: catalog.category,
-        familyKey: catalog.familyKey,
-        limit: 1,
-        page: 1,
-      });
-      setRetrievedCatalogs(saveRetrievedFazerCardsCatalog({
-        ...catalog,
-        offerCount: result.pagination?.total || catalog.offerCount,
-      }));
+      setRetrievedCatalogs(await retrievedFazerCardsCatalogs(token, "PUT", catalog));
     } catch (error) {
       setSearchState((current) => ({ ...current, error: error.userMessage || "تعذر استرداد الكتالوج." }));
     } finally {
@@ -461,9 +459,17 @@ export default function FazerCardsSpecialProviderPage({
     }
   };
 
-  const removeCatalog = (catalog) => {
-    setRetrievedCatalogs(removeRetrievedFazerCardsCatalog(catalog.key));
-    if (activeCatalog?.key === catalog.key) setActiveCatalog(null);
+  const removeCatalog = async (catalog) => {
+    if (retrievingKey) return;
+    setRetrievingKey(catalog.key);
+    try {
+      setRetrievedCatalogs(await retrievedFazerCardsCatalogs(token, "DELETE", catalog));
+      if (activeCatalog?.key === catalog.key) setActiveCatalog(null);
+    } catch (error) {
+      setSearchState((state) => ({ ...state, error: error.userMessage || "تعذرت إزالة استرداد الكتالوج." }));
+    } finally {
+      setRetrievingKey("");
+    }
   };
 
   if (loading) return <ProviderPageSkeleton />;
@@ -692,7 +698,8 @@ export default function FazerCardsSpecialProviderPage({
           {retrievedCatalogs.length ? retrievedCatalogs.map((catalog) => (
             <CatalogRow key={catalog.key} catalog={catalog} retrieved>
               <button type="button" className="fc-button fc-button--soft" onClick={() => setActiveCatalog(catalog)}><FolderOpen /> فتح الكتالوج</button>
-              <button type="button" className="fc-remove" onClick={() => removeCatalog(catalog)} aria-label={`إزالة استرداد ${catalog.name}`}><Trash2 /> إزالة الاسترداد</button>
+              {catalog.localOnly && <button type="button" className="fc-button fc-button--primary" disabled={Boolean(retrievingKey)} onClick={() => retrieveCatalog(catalog)}>استرداد لكل الأجهزة</button>}
+              <button type="button" disabled={Boolean(retrievingKey)} className="fc-remove" onClick={() => removeCatalog(catalog)} aria-label={`إزالة استرداد ${catalog.name}`}><Trash2 /> إزالة الاسترداد</button>
             </CatalogRow>
           )) : (
             <InlineState icon={Layers3} title="لا توجد Catalogs مستردة" description="استخدم البحث أعلاه ثم استرد الكتالوج الذي تريد العمل عليه فقط." />

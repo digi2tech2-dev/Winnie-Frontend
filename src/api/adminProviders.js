@@ -1,3 +1,4 @@
+import { readRetrievedFazerCardsCatalogs, removeRetrievedFazerCardsCatalog } from "../utils/fazerCardsCatalogs";
 import { apiRequest } from "./client";
 import {
   DEFAULT_CURRENCY,
@@ -610,6 +611,17 @@ export async function getAdminProviderProducts(token, providerId, query = {}) {
     }),
     products,
   };
+}
+
+export async function retrievedFazerCardsCatalogs(token, method = "GET", catalog) {
+  const response = await apiRequest("/admin/providers/fazercards/retrieved-catalogs", {
+    token, method, cacheTtl: 0, body: catalog ? { category: catalog.category, familyKey: catalog.familyKey } : undefined,
+  });
+  if (catalog) removeRetrievedFazerCardsCatalog(catalog.key);
+  const shared = response.data.catalogs;
+  const keys = new Set(shared.map((item) => item.key));
+  const legacy = readRetrievedFazerCardsCatalogs().filter((item) => !keys.has(item.key));
+  return [...shared, ...legacy.map((item) => ({ ...item, localOnly: true }))];
 }
 
 export async function getFazerCardsProviderProducts(token, query = {}) {

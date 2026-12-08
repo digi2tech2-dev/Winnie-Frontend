@@ -2,13 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Braces, CircleDollarSign, Info, Save, Settings2, X } from "lucide-react";
 import { getAdminProductProviderOptions, getAdminProductProviderProductOptions } from "../../../api/adminProducts";
-import { getFazerCardsImportPreview, getFazerCardsProviderProducts } from "../../../api/adminProviders";
+import { retrievedFazerCardsCatalogs, getFazerCardsImportPreview, getFazerCardsProviderProducts } from "../../../api/adminProviders";
 import {
   getFazerCardsCatalogFromProduct,
   isFazerCardsProvider,
   mergeFazerCardsOrderFields,
   normalizeFazerCardsOrderFields,
-  readRetrievedFazerCardsCatalogs,
 } from "../../../utils/fazerCardsCatalogs";
 import BasicProductInfo from "./BasicProductInfo";
 import ExtraFieldsBuilder from "./ExtraFieldsBuilder";
@@ -150,6 +149,7 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
         ? await getFazerCardsProviderProducts(token, {
             category: catalog.category,
             familyKey: catalog.familyKey,
+            familyKeyExplicit: true,
             limit: 40,
             page,
             search,
@@ -230,13 +230,15 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
   }, [token]);
 
   const initializeAutomaticOptions = useCallback(async (preferredProviderId = "", selectedProductId = "") => {
+    const request = providerFieldsRequestRef.current;
     const result = await loadProviders(preferredProviderId);
     const providerId = result.providerId;
     if (!providerId) return;
     const selectedProviderProductId = providerId === preferredProviderId ? selectedProductId : "";
     const provider = result.providers.find((item) => item.id === providerId);
     const fazerCards = isFazerCardsProvider(provider);
-    const catalogCandidates = fazerCards ? readRetrievedFazerCardsCatalogs() : [];
+    const catalogCandidates = fazerCards ? await retrievedFazerCardsCatalogs(token) : [];
+    if (request !== providerFieldsRequestRef.current) return;
     if (fazerCards && product?.providerCategory) {
       catalogCandidates.unshift(getFazerCardsCatalogFromProduct({
         category: product.providerCategory,
@@ -260,13 +262,13 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
     } else if (!fazerCards) {
       await loadProviderProducts(providerId, "", selectedProviderProductId);
     }
-  }, [loadProviderProducts, loadProviders, product]);
+  }, [loadProviderProducts, loadProviders, product, token]);
 
   useEffect(() => {
     if (form.linkType !== "automatic" || providerOptionsLoaded.current) return;
 
     providerOptionsLoaded.current = true;
-    void initializeAutomaticOptions(form.providerId, form.providerProductId);
+    void initializeAutomaticOptions(form.providerId, form.providerProductId).catch((error) => setError(error.userMessage || "تعذر تحميل الكتالوجات المستردة."));
   }, [form.linkType, form.providerId, form.providerProductId, initializeAutomaticOptions]);
 
   const update = (key, value) => {
@@ -275,7 +277,14 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
   };
   const patch = (values) => {
     setError("");
-    setForm((current) => ({ ...current, ...values }));
+    const selectingCatalogOffer = providerLink.fazerCards && !product?.providerProductId;
+    let controls = {};
+    if (selectingCatalogOffer && values.providerExecutionMode) {
+      controls = { providerExecutionEnabled: values.providerExecutionMode === "AUTO_PROVIDER" };
+    } else if (selectingCatalogOffer && values.providerExecutionEnabled !== undefined) {
+      controls = { providerExecutionMode: values.providerExecutionEnabled ? "AUTO_PROVIDER" : "MANUAL_FULFILLMENT" };
+    }
+    setForm((current) => ({ ...current, ...values, ...controls }));
   };
 
   const changeLinkMode = (mode) => {
@@ -287,8 +296,10 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
         return;
       }
 
+      providerFieldsRequestRef.current += 1;
       setForm((current) => ({
         ...current,
+        ...(providerLink.fazerCards && !existingProviderLink ? { providerExecutionEnabled: false, providerExecutionMode: "MANUAL_FULFILLMENT" } : {}),
         clearProviderLink: existingProviderLink,
         linkType: "manual",
         providerCatalogKey: "",
@@ -316,15 +327,16 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
     }));
   };
 
-  const changeProvider = (providerId) => {
+  const changeProvider = async (providerId) => {
     providerFieldsRequestRef.current += 1;
     providerProductsAbortRef.current?.abort();
     providerProductsRequestRef.current += 1;
     const provider = providerLink.providers.find((item) => item.id === providerId);
     const fazerCards = isFazerCardsProvider(provider);
-    const catalogs = fazerCards ? readRetrievedFazerCardsCatalogs() : [];
+    const request = providerFieldsRequestRef.current;
     setForm((current) => ({
       ...current,
+      ...(providerLink.fazerCards && !existingProviderLink ? { providerExecutionEnabled: false, providerExecutionMode: "MANUAL_FULFILLMENT" } : {}),
       providerCatalogKey: "",
       providerId,
       providerCode: safeTrim(provider?.providerCode || provider?.code || provider?.slug),
@@ -333,7 +345,7 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
     }));
     setProviderLink((current) => ({
       ...current,
-      catalogs,
+      catalogs: [],
       error: "",
       fazerCards,
       fieldPreparationMessage: "",
@@ -341,7 +353,14 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
       preparingFields: false,
       providerProducts: [],
     }));
-    if (providerId && !fazerCards) void loadProviderProducts(providerId);
+    if (fazerCards) {
+      try {
+        const catalogs = await retrievedFazerCardsCatalogs(token);
+        if (providerFieldsRequestRef.current === request) setProviderLink((state) => ({ ...state, catalogs }));
+      } catch (error) {
+        if (providerFieldsRequestRef.current === request) setError(error.userMessage || "تعذر تحميل الكتالوجات المستردة.");
+      }
+    } else if (providerId) void loadProviderProducts(providerId);
   };
 
   const changeProviderCatalog = (catalogKey) => {
@@ -383,6 +402,9 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
     setForm((current) => ({
       ...current,
       ...buildProviderProductSelectionPatch(providerProduct, current),
+      ...(providerLink.fazerCards && !product?.providerProductId ? {
+        providerExecutionMode: "AUTO_PROVIDER", providerExecutionEnabled: true,
+      } : {}),
     }));
 
     if (!providerLink.fazerCards || !providerProduct?.id || !token) return;
@@ -407,7 +429,7 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
       const needsCustomerFields = (preview.fulfillmentMode || providerProduct.fulfillmentMode) === "TOPUP_WITH_FIELDS";
 
       if (needsCustomerFields && !preparedFields.length) {
-        setForm((current) => ({ ...current, providerExecutionEnabled: false }));
+        if (product?.providerProductId) setForm((current) => ({ ...current, providerExecutionEnabled: false }));
         setProviderLink((current) => ({
           ...current,
           error: "هذا العرض يحتاج بيانات من العميل، لكن المورد لم يُرجع تعريف الحقول المطلوبة. أضفها يدويًا من تبويب الحقول الإضافية.",
@@ -442,10 +464,10 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
           preparingFields: false,
         }));
       } else {
-        setForm((current) => ({ ...current, providerExecutionEnabled: false }));
+        if (product?.providerProductId) setForm((current) => ({ ...current, providerExecutionEnabled: false }));
         setProviderLink((current) => ({
           ...current,
-          error: previewError.userMessage || "تعذر تجهيز حقول العميل لهذا العرض؛ تم إبقاء التنفيذ التلقائي معطلًا.",
+          error: previewError.userMessage || "تعذر تجهيز حقول العميل لهذا العرض. أعد اختيار العرض أو راجع الحقول المطلوبة.",
           preparingFields: false,
         }));
       }
@@ -547,6 +569,7 @@ function ProductFormContent({ product, mainCategories, subCategories, onClose, o
 
     onSave({
       ...effectiveForm,
+      retrievedCatalog: providerLink.catalogs.find((item) => item.key === effectiveForm.providerCatalogKey),
       nameAr,
       nameEn,
       description,

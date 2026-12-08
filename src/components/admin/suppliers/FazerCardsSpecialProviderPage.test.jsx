@@ -48,9 +48,13 @@ function offer(overrides = {}) {
 }
 
 function createServer({ launchError = null } = {}) {
-  const state = { offer: offer(), requests: [] };
+  const state = { offer: offer(), catalogs: [], requests: [] };
   apiRequest.mockImplementation(async (endpoint, options = {}) => {
     state.requests.push({ endpoint, method: options.method || (options.body ? "POST" : "GET") });
+    if (endpoint === "/admin/providers/fazercards/retrieved-catalogs") {
+      if (options.method === "PUT") state.catalogs = [{ ...options.body, key: "GIFTCARDS:gift cards", name: "Gift Cards", offerCount: 1 }];
+      return { data: { catalogs: state.catalogs } };
+    }
     if (endpoint === "/admin/providers/fazercards/catalog/sync-status") return { data: {} };
     if (endpoint === "/admin/providers/fazercards/catalog/sync-jobs") return { data: { jobs: [] } };
     if (endpoint === "/admin/providers/fazercards/catalog/families") return { data: { families: [] } };
@@ -115,6 +119,8 @@ describe("FazerCardsSpecialProviderPage mounted launch flow", () => {
     await user.type(catalogSearch, "Gift");
     await user.click(catalogSearch.closest("form").querySelector('button[type="submit"]'));
     await user.click(await screen.findByRole("button", { name: /استرداد/ }));
+    expect(state.requests).toContainEqual({ method: "PUT", endpoint: "/admin/providers/fazercards/retrieved-catalogs" });
+    expect(state.requests.some(row => row.endpoint.endsWith("/launch"))).toBe(false);
     await user.click((await screen.findAllByRole("button", { name: /فتح الكتالوج/ }))[0]);
     await user.click(await screen.findByRole("button", { name: /Fazer Gift 10/ }));
 

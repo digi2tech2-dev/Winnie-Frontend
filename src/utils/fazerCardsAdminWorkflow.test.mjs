@@ -71,7 +71,8 @@ test("new or remapped FazerCards offers require the supported import/launch work
   });
 
   assert.equal(remap.requiresLaunchOps, true);
-  assert.equal(newProduct.requiresLaunchOps, true);
+  assert.equal(newProduct.requiresLaunchOps, false);
+  assert.equal(newProduct.useRetrievedOffer, true);
 });
 
 test("other providers retain the generic provider-link workflow", () => {

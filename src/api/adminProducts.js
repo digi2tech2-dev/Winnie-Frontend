@@ -688,6 +688,23 @@ export async function getAdminProduct(token, id, categoryLookup = new Map()) {
   };
 }
 
+export async function saveFazerCardsCatalogProduct(token, values, existingId) {
+  const product = await buildProductPayload(token, values);
+  return apiRequest(`/admin/providers/fazercards/provider-products/${values.providerProductId}/store-product`, {
+    token, method: "POST",
+    body: compactObject({
+      productId: existingId, name: product.name, image: product.image, categoryId: product.category,
+      description: product.description, displayOrder: product.displayOrder,
+      sellPrice: product.syncPriceWithProvider ? undefined : product.finalPrice,
+      syncNameFromProvider: values.syncNameFromProvider, minQty: product.minQty, maxQty: product.maxQty,
+      orderFields: product.orderFields, isActive: product.isActive, isPaused: product.isPaused,
+      visibleInStore: product.visibleInStore, customerPurchaseEnabled: product.customerPurchaseEnabled,
+      providerExecutionMode: product.providerExecutionMode,
+      providerExecutionEnabled: product.providerExecutionEnabled === true,
+    }),
+  });
+}
+
 export async function createAdminProduct(token, values = {}, categoryLookup = new Map()) {
   const payload = await buildProductPayload(token, values);
   const response = await apiRequest("/admin/products", {
