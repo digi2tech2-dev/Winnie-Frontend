@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ImagePlus, Save, X } from "lucide-react";
 
-const emptyMain = { name: "", image: "", displayOrder: 1, visible: true };
-const emptySub = { name: "", image: "", parentId: "", displayOrder: 1 };
+const emptyMain = { name: "", nameAr: "", image: "", displayOrder: 1, visible: true };
+const emptySub = { name: "", nameAr: "", image: "", parentId: "", displayOrder: 1 };
 
 export default function CategoryFormModal({ open, type, category, mainCategories, onClose, onSave, saving = false }) {
   if (!open) return null;
@@ -71,6 +71,12 @@ function CategoryFormContent({ type, category, mainCategories, onClose, onSave, 
           <label className="block">
             <span className={labelClassName}>اسم {isMain ? "القسم" : "القسم الفرعي"}</span>
             <input value={form.name} onChange={(event) => update("name", event.target.value)} className={inputClassName} placeholder={isMain ? "مثال: الألعاب" : "مثال: ببجي موبايل"} autoFocus />
+          </label>
+
+          <label className="mt-3 block">
+            <span className={labelClassName}>أسماء بحث بالعربي (اختياري)</span>
+            <input value={form.nameAr || ""} onChange={(event) => update("nameAr", event.target.value)} className={inputClassName} maxLength={100} placeholder="مثال: ببجي شدات" />
+            <span className="mt-1 block text-[9px] font-bold text-slate-400">لما العميل يكتب أي كلمة من دول في البحث، القسم ده هيظهر له.</span>
           </label>
 
           <div className="mt-3 grid grid-cols-[88px_1fr] gap-3">

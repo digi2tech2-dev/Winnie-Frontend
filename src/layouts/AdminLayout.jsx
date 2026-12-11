@@ -18,7 +18,7 @@ import { adminNav } from "../data/navigation";
 import { useLanguage } from "../context/LanguageContext";
 import { getNotificationTarget } from "../utils/notificationNavigation";
 import i18n from "../i18n";
-import { getCustomerCatalog } from "../api/catalog";
+import { getCategories, getCustomerProducts } from "../api/catalog";
 
 export default function AdminLayout() {
   const { favorites } = useFavorites();
@@ -36,7 +36,8 @@ export default function AdminLayout() {
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationsError, setNotificationsError] = useState("");
   const [notificationAction, setNotificationAction] = useState("");
-  const [searchProducts, setSearchProducts] = useState([]);
+  const [searchCategories, setSearchCategories] = useState([]);
+  const [searchCatalogLoaded, setSearchCatalogLoaded] = useState(false);
 
   useEffect(() => {
     void i18n.changeLanguage("ar");
@@ -69,27 +70,22 @@ export default function AdminLayout() {
     void refreshWallet();
   }, [refreshWallet]);
 
-  useEffect(() => {
-    if (!token) {
-      setSearchProducts([]);
-      return undefined;
+  // Search works like the customer header: categories load once when the
+  // search opens, and products are searched on the server as the admin types.
+  const loadSearchCatalog = useCallback(async () => {
+    if (!token || searchCatalogLoaded) return;
+    try {
+      setSearchCategories(await getCategories());
+    } catch {
+      setSearchCategories([]);
+    } finally {
+      setSearchCatalogLoaded(true);
     }
+  }, [searchCatalogLoaded, token]);
 
-    let cancelled = false;
-
-    const loadSearchProducts = async () => {
-      try {
-        const result = await getCustomerCatalog(token, { loadAll: true });
-        if (!cancelled) setSearchProducts(result.products);
-      } catch {
-        if (!cancelled) setSearchProducts([]);
-      }
-    };
-
-    void loadSearchProducts();
-    return () => {
-      cancelled = true;
-    };
+  const searchAdminCatalog = useCallback((search, query = {}) => {
+    if (!token) return Promise.resolve({ products: [], pagination: null });
+    return getCustomerProducts(token, { search, nameOnly: true, ...query });
   }, [token]);
 
   const refreshNotifications = useCallback(async ({ showLoading = true } = {}) => {
@@ -224,7 +220,9 @@ export default function AdminLayout() {
             onNotificationsOpened={handleHeaderNotificationsOpened}
             onOpenNotification={handleOpenNotification}
             onOpenSidebar={() => setSidebarOpen(true)}
-            searchProducts={searchProducts}
+            onSearch={searchAdminCatalog}
+            onSearchOpen={loadSearchCatalog}
+            searchCategories={searchCategories}
             unreadNotificationCount={unreadNotificationCount}
             walletBalance={walletSummary?.balance ?? 0}
             walletCurrency={walletSummary?.currency || "USD"}
