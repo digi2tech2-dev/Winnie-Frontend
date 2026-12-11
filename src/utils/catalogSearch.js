@@ -65,3 +65,18 @@ export function getCatalogSearchResults(categories = [], products = [], query = 
     ).slice(0, 12),
   };
 }
+
+// True when every word of the query appears in the text, ignoring case and
+// common Arabic spelling variants (أ/ا، ة/ه، ى/ي).
+export function matchesSearchText(text, query) {
+  const words = normalizeSearchValue(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = normalizeSearchValue(text);
+  return words.every((word) => haystack.includes(word));
+}
+
+// Subcategory cards on a category page, narrowed by the page's search box.
+export function filterCategoriesBySearch(categories = [], query = "") {
+  if (!normalizeSearchValue(query)) return categories;
+  return categories.filter((category) => matchesSearchText(categorySearchText(category), query));
+}
