@@ -86,5 +86,8 @@
     "completeProfileDescription": "Add an account photo so your Winnie HUB profile looks complete.",
     "completeProfileAction": "Add photo",
     "dismissCompleteProfile": "Dismiss"
+  },
+  "paymentMethods": {
+    "title": "Secure, supported payment methods"
   }
 }

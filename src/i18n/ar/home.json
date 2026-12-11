@@ -86,5 +86,8 @@
     "completeProfileDescription": "أضف صورة لحسابك.",
     "completeProfileAction": "إضافة صورة",
     "dismissCompleteProfile": "تجاهل"
+  },
+  "paymentMethods": {
+    "title": "طرق دفع آمنة ومدعومة"
   }
 }
