@@ -70,7 +70,9 @@ export default function CustomerCategoryProducts({ basePath = "/customer" }) {
 
   const categoryProducts = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
-    const matches = filterProductsByCategory(products, category);
+    const matches = filterProductsByCategory(products, category).sort(
+      (left, right) => (left.displayPrice ?? Infinity) - (right.displayPrice ?? Infinity),
+    );
 
     if (!cleanQuery) return matches;
 

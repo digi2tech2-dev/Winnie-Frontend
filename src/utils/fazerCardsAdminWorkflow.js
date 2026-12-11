@@ -15,8 +15,9 @@ export function getFazerCardsProductSavePlan({ existingProduct = null, values = 
   });
   const selectedFazerCards = values.linkType === "automatic" && isFazerCardsProvider({ providerCode: values.providerCode });
   const providerProductChanged = safeTrim(values.providerProductId) !== safeTrim(existingProduct?.providerProductId);
+  const useRetrievedOffer = selectedFazerCards && !existingFazerCards && !existingProduct?.providerId && !existingProduct?.providerProductId;
   const requiresLaunchOps = (existingFazerCards && providerProductChanged)
-    || (selectedFazerCards && (!editing || !existingFazerCards));
+    || (selectedFazerCards && !existingFazerCards && !useRetrievedOffer);
   const executionChanged = existingFazerCards && (
     Boolean(values.providerExecutionEnabled) !== Boolean(existingProduct?.providerExecutionEnabled)
     || (values.providerExecutionMode || "MANUAL_FULFILLMENT") !== (existingProduct?.providerExecutionMode || "MANUAL_FULFILLMENT")
@@ -38,6 +39,7 @@ export function getFazerCardsProductSavePlan({ existingProduct = null, values = 
     selectedFazerCards,
     providerProductChanged,
     requiresLaunchOps,
+    useRetrievedOffer,
     executionChanged,
     ordinaryValues,
     useGenericProviderLink: !existingFazerCards && !selectedFazerCards,

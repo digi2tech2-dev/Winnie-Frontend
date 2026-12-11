@@ -87,6 +87,14 @@ function createServer({ product = rawProduct(), launch = null } = {}) {
   apiRequest.mockImplementation(async (endpoint, options = {}) => {
     state.requests.push({ body: options.body, endpoint, method: options.method || (options.body ? "POST" : "GET") });
 
+    if (endpoint === "/admin/providers/fazercards/retrieved-catalogs") return { data: { catalogs: [
+      { key: "GIFTCARDS:netflix", name: "Netflix (AE)", category: "netflix", familyKey: "GIFTCARDS" },
+    ] } };
+    if (endpoint === "/admin/providers/fazercards/provider-products") {
+      return { data: [{ _id: FAZER_PROVIDER_PRODUCT_ID, rawName: "Netflix 50", rawPrice: "10", familyKey: "GIFTCARDS", fulfillmentMode: "CODE_DELIVERY" }] };
+    }
+    if (endpoint.endsWith("/import-preview")) return { data: { preview: { fulfillmentMode: "CODE_DELIVERY" } } };
+    if (endpoint.endsWith("/store-product")) return { data: { productId: PRODUCT_ID } };
     if (endpoint === "/me") {
       return { data: { _id: "64b000000000000000000099", email: "admin@example.test", role: "ADMIN", status: "ACTIVE" } };
     }
@@ -178,6 +186,30 @@ afterEach(() => {
 });
 
 describe("ProductsManagementPage FazerCards mounted workflow", () => {
+  it("adds an offer from a shared catalog without opening supplier Launch Ops", async () => {
+    const state = createServer();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "إضافة منتج" }));
+    await user.type(await screen.findByPlaceholderText("اسم المنتج بالإنجليزية"), "Netflix card");
+    await user.type(screen.getByPlaceholderText(/مثال: ببجي/), "بطاقة نتفليكس");
+    const dialog = within(screen.getByRole("dialog"));
+    await user.selectOptions(dialog.getAllByRole("combobox")[0], CATEGORY_ID);
+    await user.click(dialog.getByRole("button", { name: /التسعير/ }));
+    await user.click(dialog.getByRole("button", { name: /ربط آلي/ }));
+    const catalog = await dialog.findByRole("option", { name: "Netflix (AE)" });
+    await user.selectOptions(catalog.parentElement, catalog);
+    await user.click(await dialog.findByRole("button", { name: /Netflix 50/ }));
+    expect(await dialog.findByRole("checkbox", { name: "تفعيل التنفيذ التلقائي من FazerCards" })).toBeChecked();
+    await user.click(dialog.getByRole("checkbox", { name: "مزامنة السعر من المورد" }));
+    await saveProduct(user);
+    await waitFor(() => expect(state.requests.find(row => row.endpoint.endsWith("/store-product"))?.body).toMatchObject({
+      providerExecutionMode: "AUTO_PROVIDER", providerExecutionEnabled: true, visibleInStore: true,
+      isActive: true, isPaused: false, customerPurchaseEnabled: true, categoryId: CATEGORY_ID,
+    }));
+    expect(state.requests.filter(row => row.endpoint.endsWith("/store-product"))).toHaveLength(1);
+  });
+
   it("edits ordinary FazerCards metadata without relinking or changing execution", async () => {
     const state = createServer();
     const user = userEvent.setup();

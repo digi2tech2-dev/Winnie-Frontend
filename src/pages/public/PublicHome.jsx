@@ -7,6 +7,7 @@ import EmptyState from "../../components/EmptyState";
 import BestSellingSection from "../../components/home/BestSellingSection";
 import CategoryShowcaseSection from "../../components/home/CategoryShowcaseSection";
 import HomeSlide from "../../components/home/HomeSlide";
+import PaymentMethodsStrip from "../../components/home/PaymentMethodsStrip";
 import RecentAdditionsSection from "../../components/home/RecentAdditionsSection";
 import { canPurchaseProduct } from "../../utils/productAvailability";
 import { buildItemListSchema, getProductPath } from "../../utils/seo";
@@ -168,6 +169,7 @@ export default function PublicHome() {
           />
         </>
       )}
+      <PaymentMethodsStrip forceRtl />
       <DeferredReviews />
       <AnimatePresence>
         {purchaseItem && (
