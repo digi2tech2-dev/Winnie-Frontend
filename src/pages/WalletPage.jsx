@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   Check,
+  ChevronRight,
   Clock3,
   CreditCard,
   LockKeyhole,
@@ -158,7 +159,7 @@ export default function WalletPage({ basePath = "/customer" }) {
               <p className="text-sm font-black text-slate-600 dark:text-white/70">{t("summary.loadingPaymentMethods")}</p>
             </div>
           ) : paymentMethods.length > 0 ? (
-            <div className="wallet-payment-grid grid grid-cols-4 gap-1.5 sm:gap-2.5">
+            <div className="wallet-payment-list grid grid-cols-1 gap-2 sm:gap-2.5 lg:grid-cols-2">
               {paymentMethods.map((method) => (
                 <PaymentMethodCard
                   key={method.id}
@@ -342,6 +343,7 @@ function PaymentMethodCard({ method, onSelect, selected = false }) {
     method.logo ||
     "";
   const providerName = method.title || method.name;
+  const description = String(method.description || "").trim();
 
   return (
     <button
@@ -351,9 +353,9 @@ function PaymentMethodCard({ method, onSelect, selected = false }) {
       aria-label={providerName}
       title={providerName}
       disabled={method.active === false || method.enabled === false}
-      className={`payment-method-card ${imageUrl ? "payment-method-card--image" : "payment-method-card--fallback"} group relative flex min-w-0 cursor-pointer flex-col items-center overflow-hidden rounded-[14px] border text-center outline-none transition duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8FCFF] disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-[#020615] ${selected ? "payment-method-selected" : ""}`}
+      className={`payment-method-card payment-method-row group relative flex w-full min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-[14px] border p-2 text-start outline-none transition duration-200 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8FCFF] disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-[#020615] sm:p-2.5 ${selected ? "payment-method-selected" : ""}`}
     >
-      <span className="payment-method-logo-shell relative flex w-full min-h-0 flex-1 items-center justify-center rounded-[11px]">
+      <span className="payment-method-logo-shell payment-method-row-logo relative flex shrink-0 items-center justify-center rounded-[11px]">
         <span className="payment-method-fallback absolute inset-0 rounded-[10px]" aria-hidden="true" />
         {imageUrl ? (
           <img
@@ -366,19 +368,27 @@ function PaymentMethodCard({ method, onSelect, selected = false }) {
               event.currentTarget.hidden = true;
             }}
           />
-        ) : null}
+        ) : (
+          <CreditCard className="relative z-[1] h-6 w-6 text-violet-400" aria-hidden="true" />
+        )}
       </span>
-      <span className="payment-method-label-shell relative flex min-w-0 w-full flex-col justify-center px-1.5 py-1.5">
-        <span className="payment-method-label-accent mx-auto mb-1 h-px w-5 rounded-full" aria-hidden="true" />
-        <span className={`payment-method-name line-clamp-2 block text-[clamp(0.55rem,2.5vw,0.68rem)] font-black leading-[1.2] sm:text-xs ${selected ? "payment-method-selected-name" : ""}`}>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={`payment-method-name line-clamp-1 text-sm font-black leading-5 ${selected ? "payment-method-selected-name" : ""}`}>
           {providerName}
         </span>
+        {description ? (
+          <span className="payment-method-description line-clamp-2 text-[11px] font-semibold leading-4 sm:text-xs">
+            {description}
+          </span>
+        ) : null}
       </span>
       {selected ? (
-        <span className="payment-method-check payment-method-check-selected absolute inset-inline-end-1.5 top-1.5 grid h-4 w-4 shrink-0 place-items-center rounded-full" aria-hidden="true">
-          <Check className="h-2.5 w-2.5" strokeWidth={3} />
+        <span className="payment-method-check payment-method-check-selected grid h-5 w-5 shrink-0 place-items-center rounded-full" aria-hidden="true">
+          <Check className="h-3 w-3" strokeWidth={3} />
         </span>
-      ) : null}
+      ) : (
+        <ChevronRight className="payment-method-arrow h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+      )}
     </button>
   );
 }
