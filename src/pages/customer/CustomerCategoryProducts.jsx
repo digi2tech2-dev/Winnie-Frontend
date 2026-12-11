@@ -3,6 +3,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { filterChildCategories, filterProductsByCategory, getCustomerCatalog } from "../../api/catalog";
+import { filterCategoriesBySearch, matchesSearchText } from "../../utils/catalogSearch";
 import EmptyState from "../../components/EmptyState";
 import HomeProductCard from "../../components/home/HomeProductCard";
 import { useAuth } from "../../context/AuthContext";
@@ -69,21 +70,20 @@ export default function CustomerCategoryProducts({ basePath = "/customer" }) {
   );
 
   const categoryProducts = useMemo(() => {
-    const cleanQuery = query.trim().toLowerCase();
     const matches = filterProductsByCategory(products, category).sort(
       (left, right) => (left.displayPrice ?? Infinity) - (right.displayPrice ?? Infinity),
     );
 
-    if (!cleanQuery) return matches;
+    if (!query.trim()) return matches;
 
     return matches.filter((product) =>
-      `${product.name} ${product.categoryTitle} ${product.displayPriceLabel}`.toLowerCase().includes(cleanQuery),
+      matchesSearchText(`${product.name} ${product.nameAr || ""} ${product.categoryTitle || ""} ${product.displayPriceLabel || ""}`, query),
     );
   }, [category, products, query]);
 
   const childCategories = useMemo(
-    () => filterChildCategories(categories, category),
-    [categories, category],
+    () => filterCategoriesBySearch(filterChildCategories(categories, category), query),
+    [categories, category, query],
   );
 
   if (loading) {

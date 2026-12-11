@@ -3,7 +3,8 @@ import { AnimatePresence } from "framer-motion";
 import { ArrowRight, Search } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { filterChildCategories, filterProductsByCategory, getPublicCatalog } from "../../api/catalog";
+import { filterChildCategories, filterProductsByCategory, getAllPublicCatalog } from "../../api/catalog";
+import { filterCategoriesBySearch, matchesSearchText } from "../../utils/catalogSearch";
 import EmptyState from "../../components/EmptyState";
 import HomeProductCard from "../../components/home/HomeProductCard";
 import ProductPurchaseModal from "../../components/ProductPurchaseModal";
@@ -30,7 +31,7 @@ export default function PublicCategoryProducts() {
       setError("");
 
       try {
-        const result = await getPublicCatalog({ page: 1, limit: 100 });
+        const result = await getAllPublicCatalog();
         if (!cancelled) {
           setCatalog({
             categories: result.categories,
@@ -66,19 +67,18 @@ export default function PublicCategoryProducts() {
   const products = useMemo(() => {
     if (!category) return [];
 
-    const cleanQuery = query.trim().toLowerCase();
     const categoryProducts = filterProductsByCategory(catalog.products, category);
 
-    if (!cleanQuery) return categoryProducts;
+    if (!query.trim()) return categoryProducts;
 
     return categoryProducts.filter((product) =>
-      `${product.name} ${product.categoryTitle || ""}`.toLowerCase().includes(cleanQuery),
+      matchesSearchText(`${product.name} ${product.nameAr || ""} ${product.categoryTitle || ""}`, query),
     );
   }, [catalog.products, category, query]);
 
   const childCategories = useMemo(
-    () => filterChildCategories(catalog.categories, category),
-    [catalog.categories, category],
+    () => filterCategoriesBySearch(filterChildCategories(catalog.categories, category), query),
+    [catalog.categories, category, query],
   );
   const isArabic = i18n.language?.startsWith("ar");
   const categoryPath = `/categories/${category?.slug || category?.id || categoryId || ""}`;

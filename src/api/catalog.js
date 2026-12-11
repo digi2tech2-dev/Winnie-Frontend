@@ -323,6 +323,27 @@ export async function getPublicCatalog(query = {}) {
   };
 }
 
+// The public catalog endpoint caps each page at 100 products and has no
+// category filter, so pages that need a whole category load every page.
+export async function getAllPublicCatalog(query = {}) {
+  const firstPage = await getPublicCatalog({ ...query, page: 1, limit: 100 });
+  const totalPages = Math.max(1, Number(firstPage.pagination?.pages) || 1);
+
+  if (totalPages === 1) return firstPage;
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) => getPublicCatalog({ ...query, page: index + 2, limit: 100 })),
+  );
+
+  return {
+    ...firstPage,
+    products: [
+      ...firstPage.products,
+      ...remainingPages.flatMap((page) => page.products),
+    ],
+  };
+}
+
 export async function getPublicProduct(productId) {
   const target = decodeURIComponent(String(productId || "")).trim();
   if (!target) return null;
