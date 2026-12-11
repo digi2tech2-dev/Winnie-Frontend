@@ -312,6 +312,32 @@ html.dark .wallet-page .wallet-payment-heading::before {
   border-color: rgb(196 181 253 / 0.09);
 }
 
+.wallet-page .payment-method-row-logo {
+  width: 5.5rem;
+  height: 3.25rem;
+  padding: 4px;
+  border: 1px solid rgb(139 92 246 / 0.1);
+}
+
+.wallet-page .payment-method-description {
+  color: #64748b;
+}
+
+.wallet-page .payment-method-arrow {
+  color: #a78bfa;
+}
+
+@media (min-width: 640px) {
+  .wallet-page .payment-method-row-logo {
+    width: 6.5rem;
+    height: 3.75rem;
+  }
+}
+
+html.dark .wallet-page .payment-method-description {
+  color: rgb(255 255 255 / 0.55);
+}
+
 html.dark .wallet-page .wallet-stat-value--unavailable {
   color: rgb(255 255 255 / 0.46);
 }
@@ -352,10 +378,6 @@ html.dark .wallet-page .payment-method-label-shell {
 }
 
 @media (max-width: 479px) {
-  .wallet-page .wallet-payment-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
   .wallet-page .wallet-illustration {
     width: clamp(78px, 26vw, 102px);
   }
