@@ -15,6 +15,9 @@ export default function AdminHeader({
   onNotificationsOpened,
   onOpenNotification,
   onOpenSidebar,
+  onSearch,
+  onSearchOpen,
+  searchCategories = [],
   searchProducts = [],
   unreadNotificationCount = 0,
   walletBalance = 0,
@@ -61,6 +64,10 @@ export default function AdminHeader({
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [closeNotifications, notificationsOpen]);
+
+  useEffect(() => {
+    if (searchOpen) onSearchOpen?.();
+  }, [onSearchOpen, searchOpen]);
 
   useEffect(() => {
     const openSearchFromPage = () => setSearchOpen(true);
@@ -175,6 +182,8 @@ export default function AdminHeader({
         onNavigate={navigate}
         mode="admin-user"
         products={searchProducts}
+        categories={searchCategories}
+        onSearch={onSearch}
       />
     </>
   );
