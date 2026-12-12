@@ -21,6 +21,7 @@
   "nav": {
     "home": "الرئيسية",
     "categories": "الأقسام",
+    "offers": "العروض والأخبار",
     "orders": "طلباتي",
     "wallet": "محفظتي",
     "developerApi": "واجهة API",
@@ -36,6 +37,7 @@
     "favoritesMeta": "المنتجات التي حفظتها",
     "mobileNavigation": "التنقل على الهاتف",
     "categoriesMeta": "كل أقسام الخدمات",
+    "offersMeta": "آخر العروض وأخبار ويني",
     "ordersMeta": "الطلبات والتتبع",
     "walletMeta": "الرصيد والتحويلات",
     "developerApiMeta": "بيانات الربط ودليل المطور",

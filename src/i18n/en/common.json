@@ -21,6 +21,7 @@
   "nav": {
     "home": "Home",
     "categories": "Categories",
+    "offers": "Offers & news",
     "orders": "Orders",
     "wallet": "Wallet",
     "developerApi": "Developer API",
@@ -36,6 +37,7 @@
     "favoritesMeta": "Products you have saved",
     "mobileNavigation": "Mobile navigation",
     "categoriesMeta": "All service categories",
+    "offersMeta": "Latest offers and Winnie news",
     "ordersMeta": "Orders and tracking",
     "walletMeta": "Balance and transfers",
     "developerApiMeta": "Credentials and integration guide",

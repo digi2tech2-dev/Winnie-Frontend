@@ -21,6 +21,10 @@ const PUBLIC_PAGES = {
     ar: ["أحدث المنتجات الرقمية | Winnie HUB", "تابع أحدث منتجات الشحن والبطاقات والاشتراكات الرقمية المضافة إلى ويني هب."],
     en: ["Recently Added Digital Products | Winnie HUB", "Explore the latest top-ups, gift cards and subscriptions added to Winnie HUB."],
   },
+  "/offers": {
+    ar: ["آخر العروض والأخبار | Winnie HUB", "آخر عروض شحن الألعاب والبطاقات الرقمية وأخبار ويني هب."],
+    en: ["Latest offers & news | Winnie HUB", "The latest game top-up and digital card offers and Winnie HUB news."],
+  },
   "/about": {
     ar: ["عن Winnie HUB | منصة المنتجات الرقمية", "تعرف على ويني هب وخدمات شحن الألعاب والبطاقات الرقمية وطرق الدفع والدعم المتاحة."],
     en: ["About Winnie HUB | Digital Products Platform", "Learn about Winnie HUB, its game top-up and digital card services, payment methods and customer support."],

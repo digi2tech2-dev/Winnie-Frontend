@@ -35,6 +35,7 @@ export default function PublicLayout() {
   const usesFullFooter =
     location.pathname === "/" ||
     location.pathname === "/about" ||
+    location.pathname === "/offers" ||
     location.pathname === "/best-selling" ||
     location.pathname.startsWith("/categories");
 
