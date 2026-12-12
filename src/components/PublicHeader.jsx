@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { Building2, CircleUserRound, Home, Languages, LayoutGrid, LogIn, Menu, Moon, SunMedium, UserPlus, X } from "lucide-react";
+import { BadgePercent, Building2, CircleUserRound, Home, Languages, LayoutGrid, LogIn, Menu, Moon, SunMedium, UserPlus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getCategories, getPublicCatalog } from "../api/catalog";
 import { useLanguage } from "../context/LanguageContext";
@@ -31,6 +31,13 @@ const purchaseLinks = [
     icon: LayoutGrid,
     iconClass:
       "bg-[#ECFEFF] text-[#0E7490] ring-1 ring-[#67E8F9]/60 shadow-[0_10px_22px_rgba(6,182,212,0.14)] dark:bg-[linear-gradient(135deg,#06B6D4,#7C3AED)] dark:text-white dark:ring-0 dark:shadow-[0_0_18px_rgba(139,92,246,0.25)]",
+  },
+  {
+    labelKey: "nav.offers",
+    path: "/offers",
+    icon: BadgePercent,
+    iconClass:
+      "bg-[#FFF7ED] text-[#C2410C] ring-1 ring-[#FDBA74]/60 shadow-[0_10px_22px_rgba(249,115,22,0.14)] dark:bg-[linear-gradient(135deg,#F59E0B,#7C3AED)] dark:text-white dark:ring-0 dark:shadow-[0_0_18px_rgba(139,92,246,0.25)]",
   },
   {
     labelKey: "nav.about",

@@ -61,6 +61,8 @@ const AdminSubAgentsPage = lazy(() => import("./pages/admin/AdminSubAgentsPage")
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
 const AdminUserWalletPage = lazy(() => import("./pages/admin/AdminUserWalletPage"));
 const AdminReviewsPage = lazy(() => import("./pages/admin/AdminReviewsPage"));
+const AdminAnnouncementsPage = lazy(() => import("./pages/admin/AdminAnnouncementsPage"));
+const OffersNewsPage = lazy(() => import("./pages/public/OffersNewsPage"));
 const AdminSettingsPage = lazy(() => import("./pages/admin/SettingsPage"));
 const AdminWhatsAppNotificationsPage = lazy(() => import("./pages/admin/AdminWhatsAppNotificationsPage"));
 
@@ -87,6 +89,7 @@ export default function App() {
           <Route element={<PublicLayout />}>
             <Route index element={<Animated><PublicHome /></Animated>} />
             <Route path="about" element={<Animated><About /></Animated>} />
+            <Route path="offers" element={<Animated><OffersNewsPage /></Animated>} />
             <Route path="categories" element={<Animated><PublicCategories /></Animated>} />
             <Route path="categories/:categoryId" element={<Animated><PublicCategoryProducts /></Animated>} />
             <Route path="products/:productId/:productSlug?" element={<Animated><PublicProductPage /></Animated>} />
@@ -150,6 +153,7 @@ export default function App() {
             <Route path="sub-agent" element={<Animated><CustomerSubAgent /></Animated>} />
             <Route path="api" element={<Animated><DeveloperApiPage /></Animated>} />
             <Route path="about" element={<Animated><About /></Animated>} />
+            <Route path="offers" element={<Animated><OffersNewsPage basePath="/customer" /></Animated>} />
             {importantLinks.map((article) => (
               <Route
                 key={`customer-${article.slug}`}
@@ -204,6 +208,7 @@ export default function App() {
               <Route path="users/:id/wallet" element={<Animated><AdminUserWalletPage /></Animated>} />
               <Route path="orders" element={<Animated><AdminOrdersPage /></Animated>} />
               <Route path="reviews" element={<Animated><AdminReviewsPage /></Animated>} />
+              <Route path="announcements" element={<Animated><AdminAnnouncementsPage /></Animated>} />
               <Route path="payments" element={<Animated><AdminPaymentsPage /></Animated>} />
               <Route path="financial-reports" element={<Animated><AdminFinancialReportsPage /></Animated>} />
               <Route path="admin-wallet-adjustments" element={<Animated><AdminWalletAdjustmentsPage /></Animated>} />
