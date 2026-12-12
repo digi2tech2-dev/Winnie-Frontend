@@ -27,7 +27,8 @@ export function normalizeOrder(order = {}) {
   const id = getItemId(order);
   const status = String(order.status || "PENDING").toUpperCase();
   const product = order.productId || order.product || {};
-  const productName = product?.name || order.productName || "Order item";
+  // WEB-013: the backend sends "Amazon (AE) - 500 AED" as purchaseLabel; fall back to the plain name.
+  const productName = product?.purchaseLabel || product?.name || order.productName || "Order item";
   const currency = String(order.currency || DEFAULT_CURRENCY).toUpperCase();
   const amount = toNumber(order.chargedAmount ?? order.totalPrice ?? order.usdAmount, 0);
   const purchaseRateSnapshot = toNumber(order.purchaseRateSnapshot ?? order.rateSnapshot, 0);
